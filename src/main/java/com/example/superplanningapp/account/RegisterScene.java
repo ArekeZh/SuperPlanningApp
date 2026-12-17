@@ -1,5 +1,7 @@
-package com.example.superplanningapp;
+package com.example.superplanningapp.account;
 
+import com.example.superplanningapp.MenuScene;
+import com.example.superplanningapp.db.Sql;
 import com.example.superplanningapp.ui.Theme;
 import com.example.superplanningapp.ui.Ui;
 import javafx.application.Platform;
@@ -15,14 +17,12 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
-import java.util.concurrent.CompletableFuture;
+import java.nio.charset.StandardCharsets;
 
 public class RegisterScene {
 
     public static Scene createRegisterScene(Stage stage) {
-        Label title = Ui.label("Создать аккаунт", "h2");
-        Label lead = Ui.wrap("Пара полей — и можно планировать.", "lead");
-        VBox heading = new VBox(6, title, lead);
+        Label heading = Ui.label("Создать аккаунт", "h2");
 
         TextField usernameField = new TextField();
         usernameField.setPromptText("Например, arlan");
@@ -30,9 +30,7 @@ public class RegisterScene {
         TextField emailField = new TextField();
         emailField.setPromptText("example@mail.com");
 
-        TextField phoneField = new TextField();
-        phoneField.setPromptText("+7 (___) ___-__-__");
-        applyPhoneMask(phoneField);
+        TextField phoneField = Ui.phoneField();
 
         PasswordField passwordField = new PasswordField();
         passwordField.setPromptText("Минимум 6 символов");
@@ -76,19 +74,20 @@ public class RegisterScene {
             String password = passwordField.getText();
             String confirmPass = confirmPasswordField.getText();
 
-            // 1. Валидация полей
             if (username.isEmpty() || email.isEmpty() || phone.length() < 18 || password.isEmpty()) {
                 Ui.message(message, "Заполните все поля корректно.", false);
                 return;
             }
-            // 2. Валидация Email
+            if (username.length() > 50 || email.length() > 100) {
+                Ui.message(message, "Логин должен быть до 50 символов, email — до 100", false);
+                return;
+            }
             if (!email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")) {
                 Ui.message(message, "Неверный формат email.", false);
                 return;
             }
-            // 3. Валидация паролей
-            if (password.length() < 6) {
-                Ui.message(message, "Пароль слишком короткий — нужно минимум 6 символов.", false);
+            if (password.length() < 6 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+                Ui.message(message, "Пароль должен содержать от 6 символов и занимать до 72 байт", false);
                 return;
             }
             if (!password.equals(confirmPass)) {
@@ -96,21 +95,19 @@ public class RegisterScene {
                 return;
             }
 
-            // 4. Регистрация — в фоне
             Ui.message(message, null, false);
-            registerButton.setDisable(true);
+            card.setDisable(true);
             registerButton.setText("Создаём аккаунт…");
-            CompletableFuture.supplyAsync(() -> UserDAO.registerUser(username, email, phone, password)
-                            ? UserDAO.loginUser(email, password) : null)
-                    .whenComplete((newUser, err) -> Platform.runLater(() -> {
-                        registerButton.setDisable(false);
+            Ui.load(() -> UserDAO.registerUser(username, email, phone, password),
+                    user -> stage.setScene(MenuScene.createMenuScene(stage, user)),
+                    error -> {
+                        card.setDisable(false);
                         registerButton.setText("Зарегистрироваться");
-                        if (newUser != null) {
-                            stage.setScene(MenuScene.createMenuScene(stage, newUser));
-                        } else {
-                            Ui.message(message, "Не удалось создать аккаунт: такой логин, email или телефон уже заняты, либо база недоступна (подробности в консоли).", false);
-                        }
-                    }));
+                        String feedback = error instanceof Sql.Failure sql && sql.isUniqueViolation()
+                                ? "Такой логин, email или телефон уже используется"
+                                : "Не удалось создать аккаунт. Проверьте PostgreSQL и настройки подключения.";
+                        Ui.message(message, feedback, false);
+                    });
         });
 
         toLogin.setOnAction(e -> stage.setScene(LoginScene.createLoginScene(stage)));
@@ -118,42 +115,5 @@ public class RegisterScene {
         Scene scene = Theme.scene(Ui.authScreen(card));
         Platform.runLater(usernameField::requestFocus);
         return scene;
-    }
-
-    // === МАСКА ТЕЛЕФОНА: +7 (XXX) XXX-XX-XX ===
-    private static void applyPhoneMask(TextField textField) {
-        textField.setText("+7 ");
-
-        textField.textProperty().addListener((observable, oldValue, newValue) -> {
-            if (!newValue.startsWith("+7 ")) {
-                textField.setText("+7 ");
-                return;
-            }
-
-            String digits = newValue.replaceAll("[^\\d]", "");
-
-            if (digits.length() > 11) {
-                digits = digits.substring(0, 11);
-            }
-
-            StringBuilder formatted = new StringBuilder("+7 ");
-            if (digits.length() > 1) {
-                formatted.append("(").append(digits.substring(1, Math.min(digits.length(), 4)));
-            }
-            if (digits.length() >= 5) {
-                formatted.append(") ").append(digits.substring(4, Math.min(digits.length(), 7)));
-            }
-            if (digits.length() >= 8) {
-                formatted.append("-").append(digits.substring(7, Math.min(digits.length(), 9)));
-            }
-            if (digits.length() >= 10) {
-                formatted.append("-").append(digits.substring(9));
-            }
-
-            if (!formatted.toString().equals(newValue)) {
-                textField.setText(formatted.toString());
-                textField.positionCaret(formatted.length());
-            }
-        });
     }
 }

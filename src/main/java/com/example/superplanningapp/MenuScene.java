@@ -1,22 +1,21 @@
 package com.example.superplanningapp;
 
+import com.example.superplanningapp.account.LoginScene;
+import com.example.superplanningapp.account.User;
+import com.example.superplanningapp.account.UserDAO;
 import com.example.superplanningapp.habits.HabitTrackerScene;
 import com.example.superplanningapp.trello.Board;
 import com.example.superplanningapp.trello.TrelloBoardScene;
 import com.example.superplanningapp.trello.TrelloHomeScene;
 import com.example.superplanningapp.ui.Icons;
 import com.example.superplanningapp.ui.Theme;
+import com.example.superplanningapp.ui.Snowfall;
 import com.example.superplanningapp.ui.Ui;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
-import javafx.animation.KeyFrame;
-import javafx.animation.KeyValue;
 import javafx.animation.ParallelTransition;
-import javafx.animation.Timeline;
 import javafx.animation.TranslateTransition;
 import javafx.beans.binding.Bindings;
-import javafx.beans.property.DoubleProperty;
-import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -48,7 +47,7 @@ import java.util.Map;
 /** Оболочка приложения: боковое меню слева, текущий раздел справа. */
 public class MenuScene {
 
-    private static final double WIDE = 284;
+    private static final double WIDE = 272;
     private static final double NARROW = 88;
 
     private static Stage currentStage;
@@ -76,10 +75,11 @@ public class MenuScene {
         collapsedOnly.clear();
 
         contentHost = new StackPane();
-        contentHost.getStyleClass().add("main");
+        StackPane desk = new StackPane(new Snowfall(false), contentHost);
+        desk.getStyleClass().add("main");
         sidebar = buildSidebar();
 
-        BorderPane shell = new BorderPane(contentHost);
+        BorderPane shell = new BorderPane(desk);
         shell.setLeft(sidebar);
         rootStack = new StackPane(shell);
 
@@ -89,10 +89,8 @@ public class MenuScene {
 
     public static Stage getStage() { return currentStage; }
 
-    public static User getCurrentUser() { return currentUser; }
-
     /** Показать вид в правой части окна. */
-    public static void setContent(Node view) {
+    private static void setContent(Node view) {
         contentHost.getChildren().setAll(view);
     }
 
@@ -100,27 +98,22 @@ public class MenuScene {
 
     public static void showHome() {
         select("home");
-        String name = currentUser.getFirstName() != null && !currentUser.getFirstName().isBlank()
-                ? currentUser.getFirstName() : currentUser.getUsername();
         String today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Ui.RU));
-
-        VBox header = Ui.header("Главная", "Привет, " + name + "!",
-                "Сегодня " + today + ". С чего начнём?");
-
-        VBox rows = new VBox(10,
-                homeRow(Icons.KANBAN, "skill-sky", "Доски",
-                        "Канбан-доски, списки и задачи. Приглашайте друзей и работайте вместе.", MenuScene::openBoards),
-                homeRow(Icons.HABITS, "skill-green", "Трекер привычек",
-                        "Календарь месяца, отметки по дням и статистика прогресса.", MenuScene::openHabits),
-                homeRow(Icons.SPARKLES, "skill-purple", "AI-ассистент",
-                        "Gemini поможет составить распорядок дня и расставить приоритеты.", MenuScene::openAI));
-        VBox sections = new VBox(16, Ui.crumb("Разделы"), rows);
-
-        HBox note = new HBox(Ui.wrap("Подсказка: на досках карточки можно перетаскивать между списками, "
-                + "а тему оформления — переключить в левом нижнем углу.", "small"));
-        note.getStyleClass().add("note");
-
-        setContent(Ui.page(header, sections, note));
+        VBox header = Ui.header(null, "Главная", Ui.capitalize(today));
+        StackPane banner = Ui.village("winter-banner");
+        Region shade = new Region();
+        shade.getStyleClass().add("banner-shade");
+        banner.setMinHeight(180);
+        banner.setPrefHeight(200);
+        banner.getChildren().addAll(shade, new Snowfall(true), header);
+        header.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        StackPane.setAlignment(header, Pos.CENTER_LEFT);
+        StackPane.setMargin(header, new Insets(24, 32, 24, 32));
+        VBox rows = new VBox(12,
+                homeRow(Icons.KANBAN, "Доски", "Списки задач и совместная работа", MenuScene::openBoards),
+                homeRow(Icons.HABITS, "Привычки", "Календарь и отметки о выполнении", MenuScene::openHabits),
+                homeRow(Icons.SPARKLES, "AI-ассистент", "Планирование и создание досок с Gemini", MenuScene::openAI));
+        setContent(Ui.page(banner, rows));
     }
 
     public static void openBoards() {
@@ -131,7 +124,7 @@ public class MenuScene {
     /** Открыть конкретную доску (например, только что созданную ассистентом). */
     public static void openBoard(Board board) {
         select("boards");
-        setContent(TrelloBoardScene.createBoardView(currentUser, board));
+        setContent(TrelloBoardScene.createBoardView(board));
     }
 
     public static void openHabits() {
@@ -151,13 +144,13 @@ public class MenuScene {
         });
     }
 
-    private static HBox homeRow(String icon, String variant, String title, String meta, Runnable action) {
-        VBox text = new VBox(3, Ui.label(title, "row-title"), Ui.wrap(meta, "row-meta"));
-        text.setMinWidth(0);
-        HBox row = new HBox(Ui.skill(icon, variant, 42), text, Ui.hgrow(), Ui.label("Открыть", "status-pill", "ready"));
-        row.getStyleClass().add("row");
-        row.setOnMouseClicked(e -> action.run());
-        Ui.lift(row);
+    private static HBox homeRow(String icon, String title, String description, Runnable open) {
+        VBox text = new VBox(4, Ui.label(title, "row-title"), Ui.label(description, "row-meta"));
+        text.setAlignment(Pos.CENTER_LEFT);
+        HBox row = new HBox(12, Ui.navTile(icon, 36), text, Ui.hgrow(), Icons.of(Icons.CHEVRON_RIGHT, 16));
+        row.getStyleClass().addAll("row", "home-action");
+        row.setAlignment(Pos.CENTER_LEFT);
+        activateOnInput(row, title, open);
         return row;
     }
 
@@ -174,34 +167,18 @@ public class MenuScene {
         Button collapseBtn = Ui.iconButton(Icons.MENU, "Свернуть / развернуть меню");
         collapseBtn.setOnAction(e -> toggleSidebar());
         Region brandSpacer = Ui.hgrow();
-        topBar = new HBox(8, brand, brandSpacer, collapseBtn);
+        topBar = new HBox(4, brand, brandSpacer, collapseBtn);
         topBar.setAlignment(Pos.CENTER_LEFT);
-        topBar.setPadding(new Insets(22, 14, 0, 20));
+        topBar.setPadding(new Insets(24, 16, 0, 20));
         expandedOnly.add(brand);
         expandedOnly.add(brandSpacer);
 
-        HBox sectionLabel = Ui.crumb("Разделы");
-        sectionLabel.setPadding(new Insets(0, 10, 4, 10));
-        expandedOnly.add(sectionLabel);
-
         VBox nav = new VBox(4,
-                sectionLabel,
                 navItem("home", Icons.HOME, "Главная", MenuScene::showHome),
                 navItem("boards", Icons.KANBAN, "Доски", MenuScene::openBoards),
                 navItem("habits", Icons.HABITS, "Привычки", MenuScene::openHabits),
                 navItem("ai", Icons.SPARKLES, "AI-ассистент", MenuScene::openAI));
-        nav.setPadding(new Insets(26, 14, 0, 14));
-
-        // Низ: тема, аккаунт, выход
-        HBox themeCtl = Ui.themeSwitch();
-        expandedOnly.add(themeCtl);
-        Button themeBtn = Ui.iconButton(Icons.MOON, "Сменить тему");
-        themeBtn.setOnAction(e -> Theme.toggle());
-        themeBtn.setVisible(false);
-        themeBtn.setManaged(false);
-        collapsedOnly.add(themeBtn);
-        HBox themeRow = new HBox(themeCtl, themeBtn);
-        themeRow.setAlignment(Pos.CENTER_LEFT);
+        nav.setPadding(new Insets(24, 16, 0, 16));
 
         HBox acct = buildAccountCard();
 
@@ -210,10 +187,13 @@ public class MenuScene {
         logoutBtn.setTooltip(Ui.tip("Выйти из аккаунта"));
         logoutBtn.setOnAction(e -> currentStage.setScene(LoginScene.createLoginScene(currentStage)));
 
-        VBox foot = new VBox(10, themeRow, acct, logoutBtn);
+        VBox foot = new VBox(10, acct, logoutBtn);
         foot.setPadding(new Insets(18, 14, 8, 14));
 
-        side.getChildren().addAll(topBar, nav, Ui.vgrow(), foot, Ui.sea(64));
+        StackPane village = Ui.village("winter-footer");
+        village.setMinHeight(72);
+        village.setPrefHeight(96);
+        side.getChildren().addAll(topBar, nav, Ui.vgrow(), foot, village);
         return side;
     }
 
@@ -223,46 +203,55 @@ public class MenuScene {
         HBox item = new HBox(Ui.navTile(icon, 36), label);
         item.getStyleClass().add("nav-item");
         Tooltip.install(item, Ui.tip(text));
-        item.setOnMouseClicked(e -> action.run());
+        activateOnInput(item, text, action);
         navItems.put(key, item);
         return item;
     }
 
     private static HBox buildAccountCard() {
         acctAvatarHost = new StackPane(Ui.avatar(currentUser, 40));
-        acctName = Ui.label(currentUser.getDisplayName(), "acct-name");
+        acctName = Ui.label(currentUser.displayName(), "acct-name");
         VBox who = new VBox(1, acctName, Ui.label("Профиль и настройки", "muted", "small"));
         who.setMinWidth(0);
         expandedOnly.add(who);
         HBox acct = new HBox(acctAvatarHost, who);
         acct.getStyleClass().add("acct");
-        acct.setOnMouseClicked(e -> showProfileOverlay());
-        Tooltip.install(acct, Ui.tip("Профиль"));
+        activateOnInput(acct, "Профиль и настройки", MenuScene::showProfileOverlay);
+        Tooltip.install(acct, Ui.tip("Профиль и настройки"));
         return acct;
+    }
+
+    private static void activateOnInput(HBox control, String label, Runnable action) {
+        control.setAccessibleRole(javafx.scene.AccessibleRole.BUTTON);
+        control.setAccessibleText(label);
+        control.setFocusTraversable(true);
+        control.setOnMouseClicked(event -> {
+            if (event.getButton() == javafx.scene.input.MouseButton.PRIMARY) action.run();
+        });
+        control.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
+                action.run();
+                event.consume();
+            }
+        });
     }
 
     private static void refreshAccountCard() {
         acctAvatarHost.getChildren().setAll(Ui.avatar(currentUser, 40));
-        acctName.setText(currentUser.getDisplayName());
+        acctName.setText(currentUser.displayName());
     }
 
     private static void toggleSidebar() {
         collapsed = !collapsed;
-        DoubleProperty width = new SimpleDoubleProperty(sidebar.getWidth() > 0 ? sidebar.getWidth() : (collapsed ? WIDE : NARROW));
-        width.addListener((o, a, w) -> setSidebarWidth(sidebar, w.doubleValue()));
-
-        if (collapsed) applyCollapsed(); // прячем подписи сразу
-        Timeline anim = new Timeline(new KeyFrame(Duration.millis(Ui.animations ? 240 : 1),
-                new KeyValue(width, collapsed ? NARROW : WIDE, Interpolator.EASE_BOTH)));
-        anim.setOnFinished(e -> { if (!collapsed) applyCollapsed(); }); // показываем после раскрытия
-        anim.play();
+        setSidebarWidth(sidebar, collapsed ? NARROW : WIDE);
+        applyCollapsed();
     }
 
     private static void applyCollapsed() {
         for (Node n : expandedOnly) { n.setVisible(!collapsed); n.setManaged(!collapsed); }
         for (Node n : collapsedOnly) { n.setVisible(collapsed); n.setManaged(collapsed); }
         topBar.setAlignment(collapsed ? Pos.CENTER : Pos.CENTER_LEFT);
-        topBar.setPadding(collapsed ? new Insets(22, 0, 0, 0) : new Insets(22, 14, 0, 20));
+        topBar.setPadding(collapsed ? new Insets(24, 0, 0, 0) : new Insets(24, 16, 0, 20));
         navItems.values().forEach(i -> i.setAlignment(collapsed ? Pos.CENTER : Pos.CENTER_LEFT));
         logoutBtn.setContentDisplay(collapsed ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.LEFT);
     }
@@ -302,7 +291,7 @@ public class MenuScene {
 
         Runnable close = () -> {
             TranslateTransition out = new TranslateTransition(Duration.millis(200), panel);
-            out.setToX(-400);
+            out.setToX(-8);
             FadeTransition fade = new FadeTransition(Duration.millis(200), scrim);
             fade.setToValue(0);
             ParallelTransition both = new ParallelTransition(out, fade);
@@ -316,12 +305,12 @@ public class MenuScene {
         rootStack.getChildren().add(scrim);
         scrim.requestFocus();
 
-        panel.setTranslateX(-400);
-        TranslateTransition in = new TranslateTransition(Duration.millis(Ui.animations ? 280 : 1), panel);
+        panel.setTranslateX(-8);
+        TranslateTransition in = new TranslateTransition(Duration.millis(160), panel);
         in.setToX(0);
         in.setInterpolator(Interpolator.SPLINE(0.22, 1, 0.36, 1));
         scrim.setOpacity(0);
-        FadeTransition fadeIn = new FadeTransition(Duration.millis(Ui.animations ? 240 : 1), scrim);
+        FadeTransition fadeIn = new FadeTransition(Duration.millis(160), scrim);
         fadeIn.setToValue(1);
         new ParallelTransition(in, fadeIn).play();
     }
@@ -334,40 +323,40 @@ public class MenuScene {
         camBtn.setGraphic(Icons.of(Icons.CAMERA, 16));
         camBtn.setTooltip(Ui.tip("Сменить фото"));
         camBtn.setOnAction(e -> {
-            if (handlePhotoEdit()) { fillProfile(body); refreshAccountCard(); }
+            editPhoto(body);
         });
         StackPane avatar = new StackPane(Ui.avatar(currentUser, 116), camBtn);
         StackPane.setAlignment(camBtn, Pos.BOTTOM_RIGHT);
         avatar.setMaxSize(122, 122);
 
-        VBox who = new VBox(4, Ui.label(currentUser.getDisplayName(), "h2"),
-                Ui.label("@" + currentUser.getUsername(), "mono"));
+        VBox who = new VBox(4, Ui.label(currentUser.displayName(), "h2"),
+                Ui.label("@" + currentUser.username(), "mono"));
         who.setAlignment(Pos.CENTER);
         VBox top = new VBox(16, avatar, who);
         top.setAlignment(Pos.CENTER);
         top.setPadding(new Insets(8, 0, 0, 0));
 
-        String bday = currentUser.getBirthday() != null && !currentUser.getBirthday().isBlank()
-                ? currentUser.getBirthday() : "Не указан";
-        String phone = currentUser.getPhone() != null && !currentUser.getPhone().isBlank()
-                ? currentUser.getPhone() : "Не указан";
+        String bday = currentUser.birthday() != null && !currentUser.birthday().isBlank()
+                ? currentUser.birthday() : "Не указан";
+        String phone = currentUser.phone() != null && !currentUser.phone().isBlank()
+                ? currentUser.phone() : "Не указан";
 
         VBox rows = new VBox(8,
                 Ui.crumb("Данные"),
-                profileRow(Icons.USER, currentUser.getDisplayName(), "Имя и фамилия", () -> {
-                    if (handleNameEdit()) { fillProfile(body); refreshAccountCard(); }
+                profileRow(Icons.USER, currentUser.displayName(), "Имя и фамилия", () -> {
+                    editName(body);
                 }),
                 profileRow(Icons.CALENDAR, bday, "День рождения", () -> {
-                    if (handleBirthdayEdit()) fillProfile(body);
+                    editBirthday(body);
                 }),
                 profileRow(Icons.PHONE, phone, "Телефон", null),
-                profileRow(Icons.MAIL, currentUser.getEmail(), "E-mail", null));
+                profileRow(Icons.MAIL, currentUser.email(), "E-mail", null));
 
-        body.getChildren().addAll(top, rows);
+        body.getChildren().addAll(top, Ui.appearanceSettings(), rows);
     }
 
     private static HBox profileRow(String icon, String value, String subtitle, Runnable onEdit) {
-        VBox text = new VBox(2, Ui.label(value, "semi"), Ui.label(subtitle.toUpperCase(Ui.RU), "mono"));
+        VBox text = new VBox(2, Ui.label(value, "semi"), Ui.label(subtitle, "mono"));
         text.setMinWidth(0);
         HBox row = new HBox(14, Ui.navTile(icon, 36), text, Ui.hgrow());
         row.getStyleClass().addAll("row", "static");
@@ -380,40 +369,62 @@ public class MenuScene {
         return row;
     }
 
-    private static boolean handleNameEdit() {
-        TextField first = new TextField(currentUser.getFirstName());
-        first.setPromptText("Имя");
-        TextField last = new TextField(currentUser.getLastName());
-        last.setPromptText("Фамилия");
+    private static void editName(VBox profile) {
+        TextField first = new TextField(currentUser.firstName());
+        TextField last = new TextField(currentUser.lastName());
         VBox form = new VBox(12, Ui.field("Имя", first, null), Ui.field("Фамилия", last, null));
-        boolean ok = Ui.form("Как вас зовут?", "Сохранить", form,
-                Bindings.createBooleanBinding(() -> first.getText().trim().isEmpty(), first.textProperty()),
-                first, currentStage);
-        if (!ok) return false;
-        currentUser.setFirstName(first.getText().trim());
-        currentUser.setLastName(last.getText().trim());
-        UserDAO.updateUserProfile(currentUser);
-        return true;
+        boolean ok = Ui.form("Имя и фамилия", "Сохранить", form,
+                Bindings.createBooleanBinding(() -> first.getText().isBlank()
+                                || first.getText().trim().length() > 50 || last.getText().trim().length() > 50,
+                        first.textProperty(), last.textProperty()), first, currentStage);
+        if (!ok) return;
+        int id = currentUser.id();
+        String firstName = first.getText().trim();
+        String lastName = last.getText().trim();
+        saveProfile(profile, () -> UserDAO.updateName(id, firstName, lastName));
     }
 
-    private static boolean handleBirthdayEdit() {
-        return Ui.prompt("День рождения", "Укажите дату в формате ДД.ММ.ГГГГ.", "Дата",
-                        currentUser.getBirthday(), "01.01.2000", "Сохранить", currentStage)
-                .map(date -> {
-                    currentUser.setBirthday(date);
-                    UserDAO.updateUserProfile(currentUser);
-                    return true;
-                }).orElse(false);
+    private static void editBirthday(VBox profile) {
+        Ui.prompt("День рождения", "Дата в формате ДД.ММ.ГГГГ", "Дата",
+                currentUser.birthday(), "01.01.2000", "Сохранить", currentStage).ifPresent(date -> {
+            try {
+                LocalDate.parse(date, DateTimeFormatter.ofPattern("dd.MM.uuuu")
+                        .withResolverStyle(java.time.format.ResolverStyle.STRICT));
+            } catch (java.time.format.DateTimeParseException error) {
+                Ui.error("Дата рождения", "Введите корректную дату в формате ДД.ММ.ГГГГ.", currentStage);
+                return;
+            }
+            int id = currentUser.id();
+            saveProfile(profile, () -> UserDAO.updateBirthday(id, date));
+        });
     }
 
-    private static boolean handlePhotoEdit() {
-        FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Выберите фото");
-        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Изображения", "*.png", "*.jpg", "*.jpeg"));
-        File selectedFile = fileChooser.showOpenDialog(currentStage);
-        if (selectedFile == null) return false;
-        currentUser.setAvatarPath(selectedFile.toURI().toString());
-        UserDAO.updateUserProfile(currentUser);
-        return true;
+    private static void editPhoto(VBox profile) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Выберите фото");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Изображения", "*.png", "*.jpg", "*.jpeg"));
+        File photo = chooser.showOpenDialog(currentStage);
+        if (photo == null) return;
+        int id = currentUser.id();
+        String path = photo.toURI().toString();
+        saveProfile(profile, () -> UserDAO.updatePhoto(id, path));
+    }
+
+    private static void saveProfile(VBox profile, Runnable change) {
+        int id = currentUser.id();
+        profile.setDisable(true);
+        Ui.load(() -> {
+            change.run();
+            return UserDAO.getUserById(id);
+        }, saved -> {
+            profile.setDisable(false);
+            if (saved == null || currentUser == null || currentUser.id() != id) return;
+            currentUser = saved;
+            fillProfile(profile);
+            refreshAccountCard();
+        }, error -> {
+            profile.setDisable(false);
+            Ui.showDatabaseError(profile);
+        });
     }
 }

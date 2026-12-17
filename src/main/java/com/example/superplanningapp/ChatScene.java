@@ -1,5 +1,6 @@
 package com.example.superplanningapp;
 
+import com.example.superplanningapp.account.User;
 import com.example.superplanningapp.ai.ActionResult;
 import com.example.superplanningapp.ai.AiException;
 import com.example.superplanningapp.ai.BoardPlan;
@@ -51,7 +52,7 @@ public class ChatScene {
     private static ChatView session;
 
     public static Node createChatView(User user) {
-        if (session == null || session.user.getId() != user.getId()) {
+        if (session == null || session.user.id() != user.id()) {
             if (session != null) session.dispose();
             session = new ChatView(user);
         }
@@ -130,8 +131,8 @@ public class ChatScene {
             VBox page = new VBox(26, head, card);
             page.setPadding(new Insets(40, 52, 36, 52));
             page.setMaxWidth(1000);
-            Ui.rise(head, 0);
-            Ui.rise(card, 1);
+
+
 
             root = new StackPane(page);
             StackPane.setAlignment(page, Pos.TOP_LEFT);
@@ -140,8 +141,8 @@ public class ChatScene {
         }
 
         void greet() {
-            String name = user.getFirstName() != null && !user.getFirstName().isBlank()
-                    ? user.getFirstName().trim() : user.getUsername();
+            String name = user.firstName() != null && !user.firstName().isBlank()
+                    ? user.firstName().trim() : user.username();
             messages.getChildren().setAll(bubble("Привет, " + name + "! Помогу спланировать день, а ещё могу сам "
                     + "собрать доску с задачами. Опишите цель — например, «подготовка к экзамену по физике за две недели».",
                     false, null));
@@ -171,7 +172,7 @@ public class ChatScene {
 
             CompletableFuture.supplyAsync(() -> {
                 try {
-                    if (agent == null) agent = AIService.newAgent(user);
+                    if (agent == null) agent = AIService.newAgent(user.id());
                     return agent.send(question, this::confirm);
                 } catch (AiException e) {
                     throw new CompletionException(e);
@@ -266,7 +267,6 @@ public class ChatScene {
                 if (!card.getStyleClass().contains("decided")) markDecided(card, buttons, v);
             }));
 
-            Ui.rise(card, 0);
             return card;
         }
 
@@ -289,14 +289,14 @@ public class ChatScene {
             Button open = Ui.ghost("Открыть доску", Icons.ARROW_RIGHT);
             open.getStyleClass().add("btn-sm");
             open.setOnAction(e -> MenuScene.openBoard(new Board(a.boardId(), a.boardTitle(), a.boardDescription(),
-                    user.getId(), LocalDateTime.now())));
+                    user.id(), LocalDateTime.now())));
 
             VBox text = new VBox(2, Ui.wrap(title, "semi"), Ui.label(meta, "muted", "small"));
             HBox.setHgrow(text, Priority.ALWAYS);
             HBox row = new HBox(14, Ui.skill(Icons.CHECK, "skill-green", 36), text, open);
             row.getStyleClass().addAll("row", "static");
             row.setAlignment(Pos.CENTER_LEFT);
-            Ui.rise(row, 0);
+
             return row;
         }
 
@@ -331,7 +331,7 @@ public class ChatScene {
                 row = new HBox(10, Ui.skill(Icons.SPARKLES, "skill-purple", 32), label);
                 row.setAlignment(Pos.BOTTOM_LEFT);
             }
-            Ui.rise(row, 0);
+
             return row;
         }
     }

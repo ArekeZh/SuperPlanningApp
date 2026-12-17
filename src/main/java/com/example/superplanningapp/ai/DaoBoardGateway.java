@@ -1,6 +1,6 @@
 package com.example.superplanningapp.ai;
 
-import com.example.superplanningapp.DatabaseConnection;
+import com.example.superplanningapp.db.DatabaseConnection;
 import com.example.superplanningapp.ai.BoardPlan.CardPlan;
 import com.example.superplanningapp.ai.BoardPlan.ListPlan;
 

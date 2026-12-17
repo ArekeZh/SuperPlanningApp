@@ -31,7 +31,9 @@ public final class Theme {
 
     private static final Preferences PREFS = prefs();
     private static final BooleanProperty dark =
-            new SimpleBooleanProperty(PREFS != null && PREFS.getBoolean("dark", false));
+            new SimpleBooleanProperty(PREFS == null || PREFS.getBoolean("dark", true));
+    private static final BooleanProperty snow =
+            new SimpleBooleanProperty(PREFS == null || PREFS.getBoolean("snowfall", true));
     private static final List<WeakReference<Object>> targets = new ArrayList<>();
 
     static {
@@ -41,6 +43,15 @@ public final class Theme {
             }
             refresh();
         });
+    }
+
+    public static ReadOnlyBooleanProperty snowProperty() { return snow; }
+
+    public static void setSnow(boolean enabled) {
+        snow.set(enabled);
+        if (PREFS != null) {
+            try { PREFS.putBoolean("snowfall", enabled); } catch (SecurityException ignored) { }
+        }
     }
 
     private Theme() { }
@@ -99,7 +110,7 @@ public final class Theme {
 
     private static void style(Scene scene) {
         scene.getStylesheets().setAll(APP, current());
-        scene.setFill(Color.web(dark.get() ? "#08090B" : "#FFFFFF"));
+        scene.setFill(Color.web(dark.get() ? "#14243A" : "#F6F1E7"));
     }
 
     private static void style(Parent parent) {

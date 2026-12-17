@@ -1,10 +1,8 @@
 package com.example.superplanningapp.trello;
 
 import com.example.superplanningapp.MenuScene;
-import com.example.superplanningapp.User;
 import com.example.superplanningapp.ui.Icons;
 import com.example.superplanningapp.ui.Ui;
-import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -19,6 +17,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.DataFormat;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.FlowPane;
@@ -28,8 +27,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 
-import java.util.concurrent.CompletableFuture;
-
 /** Доска: колонки-списки с карточками задач, перетаскивание между колонками. */
 public class TrelloBoardScene {
 
@@ -37,7 +34,21 @@ public class TrelloBoardScene {
             {"NONE", "Без цвета"}, {"red", "Красный"}, {"yellow", "Жёлтый"}, {"green", "Зелёный"}
     };
 
-    public static Node createBoardView(User user, Board board) {
+    private static final DataFormat TASK_ID = new DataFormat("application/x-superplanning-task");
+    private final Board board;
+    private final HBox lists = new HBox(16);
+    private long listRequest;
+    private final ProgressIndicator spinner = new ProgressIndicator();
+
+    private TrelloBoardScene(Board board) {
+        this.board = board;
+    }
+
+    public static Node createBoardView(Board board) {
+        return new TrelloBoardScene(board).build();
+    }
+
+    private Node build() {
         Button back = Ui.ghost("Все доски", Icons.ARROW_LEFT);
         back.getStyleClass().add("btn-sm");
         back.setOnAction(e -> MenuScene.openBoards());
@@ -48,32 +59,23 @@ public class TrelloBoardScene {
         Button addListBtn = Ui.primary("Добавить список", Icons.PLUS);
         newListField.setOnAction(e -> addListBtn.fire());
 
-        String intro = board.getDescription() != null && !board.getDescription().isBlank()
-                ? board.getDescription()
-                : "Перетаскивайте карточки между списками. Цвет и название списка меняются в его меню.";
-        HBox head = Ui.headerRow(Ui.header("Доска", board.getTitle(), intro), newListField, addListBtn);
+        HBox head = Ui.headerRow(Ui.header(null, board.getTitle(), board.getDescription()), newListField, addListBtn);
 
-        HBox listsContainer = new HBox(16);
-        listsContainer.setAlignment(Pos.TOP_LEFT);
-        listsContainer.setPadding(new Insets(4, 4, 14, 4));
+        lists.setAlignment(Pos.TOP_LEFT);
+        lists.setPadding(new Insets(4, 4, 16, 4));
 
-        ScrollPane scrollPane = new ScrollPane(listsContainer);
+        ScrollPane scrollPane = new ScrollPane(lists);
         scrollPane.setFitToHeight(true);
         scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
 
-        ProgressIndicator loadingSpinner = new ProgressIndicator();
-        Ui.fix(loadingSpinner, 40);
+        Ui.fix(spinner, 40);
 
-        StackPane centre = new StackPane(scrollPane, loadingSpinner);
+        StackPane centre = new StackPane(scrollPane, spinner);
         VBox.setVgrow(centre, Priority.ALWAYS);
 
         VBox root = new VBox(20, back, head, centre);
         root.setPadding(new Insets(28, 52, 28, 52));
-        Ui.rise(back, 0);
-        Ui.rise(head, 1);
-        Ui.rise(centre, 2);
-
-        refreshListsAsync(listsContainer, board.getId(), loadingSpinner);
+        reloadLists();
 
         addListBtn.setOnAction(e -> {
             String title = newListField.getText().trim();
@@ -81,55 +83,48 @@ public class TrelloBoardScene {
                 newListField.requestFocus();
                 return;
             }
-            loadingSpinner.setVisible(true);
-            CompletableFuture.runAsync(() -> TrelloDAO.createList(title, board.getId()))
-                    .thenRun(() -> Platform.runLater(() -> {
-                        newListField.clear();
-                        refreshListsAsync(listsContainer, board.getId(), loadingSpinner);
-                    }))
-                    .exceptionally(ex -> {
-                        Platform.runLater(() -> Ui.error("Не удалось создать список", ex.getMessage(), MenuScene.getStage()));
-                        return null;
-                    });
+            Ui.databaseAction(lists, () -> TrelloDAO.createList(title, board.getId()), () -> {
+                newListField.clear();
+                reloadLists();
+            });
         });
 
         return root;
     }
 
-    private static void refreshListsAsync(HBox container, int boardId, ProgressIndicator spinner) {
+    private void reloadLists() {
+        long request = ++listRequest;
         spinner.setVisible(true);
-        CompletableFuture.supplyAsync(() -> TrelloDAO.getListsByBoard(boardId))
-                .thenAccept(lists -> Platform.runLater(() -> {
-                    container.getChildren().clear();
-                    spinner.setVisible(false);
-                    if (lists.isEmpty()) {
-                        VBox empty = new VBox(10, Ui.skill(Icons.KANBAN, "skill-sky", 48),
-                                Ui.label("Списков пока нет", "h3"),
-                                Ui.wrap("Начните с трёх: «Сделать», «В работе», «Готово». Название — в поле справа сверху.", "muted"));
-                        empty.getStyleClass().add("platform");
-                        empty.setPrefWidth(420);
-                        empty.setMaxHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
-                        container.getChildren().add(empty);
-                        return;
-                    }
-                    for (TrelloList list : lists) {
-                        container.getChildren().add(createListColumn(list, container, boardId, spinner));
-                    }
-                }))
-                .exceptionally(ex -> {
-                    Platform.runLater(() -> {
-                        spinner.setVisible(false);
-                        Ui.error("Ошибка загрузки", ex.getMessage(), MenuScene.getStage());
-                    });
-                    return null;
-                });
+        Ui.load(() -> TrelloDAO.getListsByBoard(board.getId()), columns -> {
+            if (request != listRequest) return;
+            spinner.setVisible(false);
+            lists.getChildren().clear();
+            if (columns.isEmpty()) {
+                VBox empty = new VBox(8, Ui.label("Списков пока нет", "h3"),
+                        Ui.wrap("Создайте список, чтобы добавить в него задачи", "muted"));
+                empty.getStyleClass().add("platform");
+                empty.setPrefWidth(360);
+                empty.setMaxHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+                lists.getChildren().add(empty);
+                return;
+            }
+            for (TrelloList list : columns) lists.getChildren().add(createListColumn(list));
+        }, error -> {
+            if (request != listRequest) return;
+            spinner.setVisible(false);
+            Ui.showDatabaseError(lists);
+        });
+    }
+
+    private void changeBoard(Runnable change) {
+        Ui.databaseAction(lists, change, this::reloadLists);
     }
 
     private static String colorClass(String color) {
         return "red".equals(color) || "yellow".equals(color) || "green".equals(color) ? color : null;
     }
 
-    private static VBox createListColumn(TrelloList list, HBox mainContainer, int boardId, ProgressIndicator mainSpinner) {
+    private VBox createListColumn(TrelloList list) {
         VBox column = new VBox();
         column.getStyleClass().add("list-col");
         Ui.addClasses(column, colorClass(list.getColor()));
@@ -146,19 +141,17 @@ public class TrelloBoardScene {
 
         MenuItem editItem = new MenuItem("Переименовать");
         editItem.setGraphic(Icons.of(Icons.PENCIL, 14));
-        editItem.setOnAction(e -> showEditListDialog(list, mainContainer, boardId, mainSpinner));
+        editItem.setOnAction(e -> showEditListDialog(list));
         MenuItem colorItem = new MenuItem("Изменить цвет");
         colorItem.setGraphic(Icons.of(Icons.SPARKLES, 14));
-        colorItem.setOnAction(e -> showColorDialog(list, mainContainer, boardId, mainSpinner));
+        colorItem.setOnAction(e -> showColorDialog(list));
         MenuItem deleteItem = new MenuItem("Удалить список");
         deleteItem.setGraphic(Icons.of(Icons.TRASH, 14));
         deleteItem.getStyleClass().add("danger");
         deleteItem.setOnAction(e -> {
             if (!Ui.confirm("Удалить список «" + list.getTitle() + "»?", "Все карточки в нём тоже удалятся.",
                     "Удалить", true, MenuScene.getStage())) return;
-            mainSpinner.setVisible(true);
-            CompletableFuture.runAsync(() -> TrelloDAO.deleteList(list.getId()))
-                    .thenRun(() -> Platform.runLater(() -> refreshListsAsync(mainContainer, boardId, mainSpinner)));
+            changeBoard(() -> TrelloDAO.deleteList(list.getId()));
         });
         menuBtn.getItems().addAll(editItem, colorItem, deleteItem);
 
@@ -175,7 +168,7 @@ public class TrelloBoardScene {
         cardsScroll.setFitToWidth(true);
         cardsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox.setVgrow(cardsScroll, Priority.ALWAYS);
-        loadCardsForColumn(cardsContainer, list.getId(), mainContainer, boardId, mainSpinner, count);
+        loadCardsForColumn(cardsContainer, list.getId(), count);
 
         // Добавление карточки: кнопка раскрывается в форму
         Button addToggle = Ui.ghost("Добавить задачу", Icons.PLUS);
@@ -209,36 +202,33 @@ public class TrelloBoardScene {
             String t = cardTitleField.getText().trim();
             if (t.isEmpty()) return;
             String d = cardDescField.getText().trim();
-            CompletableFuture.runAsync(() -> TrelloDAO.createCard(t, d, list.getId()))
-                    .thenRun(() -> Platform.runLater(() -> {
-                        cardTitleField.clear();
-                        cardDescField.clear();
-                        cardTitleField.requestFocus();
-                        loadCardsForColumn(cardsContainer, list.getId(), mainContainer, boardId, mainSpinner, count);
-                    }));
+            Ui.databaseAction(column, () -> TrelloDAO.createCard(t, d, list.getId()), () -> {
+                cardTitleField.clear();
+                cardDescField.clear();
+                cardTitleField.requestFocus();
+                loadCardsForColumn(cardsContainer, list.getId(), count);
+            });
         };
         addCardBtn.setOnAction(e -> addCard.run());
         cardTitleField.setOnAction(e -> addCard.run());
 
         column.setSpacing(12);
         column.getChildren().addAll(header, cardsScroll, addSection);
-        setupDragAndDrop(column, list.getId(), mainContainer, boardId, mainSpinner);
+        setupDragAndDrop(column, list.getId());
         return column;
     }
 
-    private static void loadCardsForColumn(VBox container, int listId, HBox mainContainer, int boardId,
-                                           ProgressIndicator spinner, Label count) {
-        CompletableFuture.supplyAsync(() -> TrelloDAO.getCardsByList(listId))
-                .thenAccept(cards -> Platform.runLater(() -> {
-                    container.getChildren().clear();
-                    count.setText(String.valueOf(cards.size()));
-                    for (Card card : cards) {
-                        container.getChildren().add(createCardBox(card, boardId, mainContainer, spinner));
-                    }
-                }));
+    private void loadCardsForColumn(VBox container, int listId, Label count) {
+        Ui.load(() -> TrelloDAO.getCardsByList(listId), cards -> {
+            count.setText(String.valueOf(cards.size()));
+            container.getChildren().setAll(cards.stream().map(this::createCardBox).toList());
+        }, error -> {
+            count.setText("—");
+            container.getChildren().setAll(Ui.wrap("Не удалось загрузить задачи", "err"));
+        });
     }
 
-    private static VBox createCardBox(Card card, int boardId, HBox mainContainer, ProgressIndicator spinner) {
+    private VBox createCardBox(Card card) {
         Label titleLabel = Ui.wrap(card.getTitle(), "task-title");
         titleLabel.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(titleLabel, Priority.ALWAYS);
@@ -257,15 +247,12 @@ public class TrelloBoardScene {
             cardBox.getChildren().add(Ui.wrap(card.getDescription(), "task-desc"));
         }
 
-        // Крестик виден только при наведении
-        deleteBtn.visibleProperty().bind(cardBox.hoverProperty());
-        deleteBtn.setOnAction(e -> CompletableFuture.runAsync(() -> TrelloDAO.deleteCard(card.getId()))
-                .thenRun(() -> Platform.runLater(() -> refreshListsAsync(mainContainer, boardId, spinner))));
+        deleteBtn.setOnAction(e -> changeBoard(() -> TrelloDAO.deleteCard(card.getId())));
 
         cardBox.setOnDragDetected(event -> {
             Dragboard db = cardBox.startDragAndDrop(TransferMode.MOVE);
             ClipboardContent content = new ClipboardContent();
-            content.putString(String.valueOf(card.getId()));
+            content.put(TASK_ID, card.getId());
             db.setContent(content);
             SnapshotParameters params = new SnapshotParameters();
             params.setFill(Color.TRANSPARENT);
@@ -273,50 +260,36 @@ public class TrelloBoardScene {
             event.consume();
         });
 
-        Ui.lift(cardBox);
         return cardBox;
     }
 
-    private static void setupDragAndDrop(VBox column, int listId, HBox mainContainer, int boardId, ProgressIndicator spinner) {
+    private void setupDragAndDrop(VBox column, int listId) {
         column.setOnDragOver(event -> {
-            if (event.getDragboard().hasString()) event.acceptTransferModes(TransferMode.MOVE);
+            if (event.getDragboard().hasContent(TASK_ID)) event.acceptTransferModes(TransferMode.MOVE);
             event.consume();
         });
         column.setOnDragEntered(event -> {
-            if (event.getDragboard().hasString() && !column.getStyleClass().contains("drop")) {
-                column.getStyleClass().add("drop");
-            }
+            if (event.getDragboard().hasContent(TASK_ID)) column.getStyleClass().add("drop");
         });
         column.setOnDragExited(event -> column.getStyleClass().removeAll("drop"));
         column.setOnDragDropped(event -> {
             column.getStyleClass().removeAll("drop");
-            Dragboard db = event.getDragboard();
-            boolean success = false;
-            if (db.hasString()) {
-                int cardId = Integer.parseInt(db.getString());
-                CompletableFuture.runAsync(() -> TrelloDAO.moveCard(cardId, listId))
-                        .thenRun(() -> Platform.runLater(() -> refreshListsAsync(mainContainer, boardId, spinner)));
-                success = true;
+            Object payload = event.getDragboard().getContent(TASK_ID);
+            if (payload instanceof Integer cardId) {
+                changeBoard(() -> TrelloDAO.moveCard(cardId, listId));
             }
-            event.setDropCompleted(success);
+            event.setDropCompleted(payload instanceof Integer);
             event.consume();
         });
     }
 
-    private static void showEditListDialog(TrelloList list, HBox container, int boardId, ProgressIndicator spinner) {
+    private void showEditListDialog(TrelloList list) {
         Ui.prompt("Переименовать список", null, "Название", list.getTitle(), "Название списка", "Сохранить",
                         MenuScene.getStage())
-                .ifPresent(name -> {
-                    spinner.setVisible(true);
-                    CompletableFuture.runAsync(() -> TrelloDAO.updateList(list.getId(), name, list.getColor()))
-                            .thenRun(() -> Platform.runLater(() -> refreshListsAsync(container, boardId, spinner)));
-                });
+                .ifPresent(name -> changeBoard(() -> TrelloDAO.renameList(list.getId(), name)));
     }
 
-    private static void showColorDialog(TrelloList original, HBox container, int boardId, ProgressIndicator spinner) {
-        TrelloList fresh = TrelloDAO.getListById(original.getId());
-        TrelloList list = fresh != null ? fresh : original;
-
+    private void showColorDialog(TrelloList list) {
         ToggleButton[] swatches = new ToggleButton[COLORS.length];
         for (int i = 0; i < COLORS.length; i++) {
             ToggleButton b = new ToggleButton(COLORS[i][1]);
@@ -325,14 +298,14 @@ public class TrelloBoardScene {
             b.setGraphic(Ui.dot(12, "list-dot", COLORS[i][0].equals("NONE") ? "none" : COLORS[i][0]));
             swatches[i] = b;
         }
-        Ui.segmented(swatches); // объединяем в одну группу (контейнер не нужен)
+        Ui.segmented(swatches);
         String current = colorClass(list.getColor());
         for (ToggleButton b : swatches) {
             if ((current == null && "NONE".equals(b.getUserData())) || b.getUserData().equals(current)) b.setSelected(true);
         }
 
         FlowPane box = new FlowPane(8, 8, swatches);
-        VBox content = new VBox(14, Ui.wrap("Цвет помогает отличать колонки, например «срочно» — красным.", "muted"), box);
+        VBox content = new VBox(box);
 
         if (!Ui.form("Цвет списка «" + list.getTitle() + "»", "Применить", content, null, null, MenuScene.getStage())) return;
 
@@ -342,8 +315,6 @@ public class TrelloBoardScene {
         String chosen = (String) selected.getUserData();
         String colorToSave = "NONE".equals(chosen) ? null : chosen;
 
-        spinner.setVisible(true);
-        CompletableFuture.runAsync(() -> TrelloDAO.updateList(list.getId(), list.getTitle(), colorToSave))
-                .thenRun(() -> Platform.runLater(() -> refreshListsAsync(container, boardId, spinner)));
+        changeBoard(() -> TrelloDAO.recolorList(list.getId(), colorToSave));
     }
 }

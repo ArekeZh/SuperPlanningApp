@@ -1,16 +1,5 @@
-/* ============================================================================
-   SuperPlanningApp — design system
-   Ported from Nalu.Prep (naluprep/app/globals.css, platform.module.css,
-   auth.module.css): white and airy, hairline borders, a dark pill that leads,
-   one cyan accent, mono small capitals over a surf line.
-
-   Colours are looked-up colours (-c-*) defined in theme-light.css and
-   theme-dark.css; this file only refers to them. Shadows differ per theme,
-   so they live in the theme files too.
-   ========================================================================== */
-
 .root, .themed, .dialog-pane {
-    -fx-font-family: "Segoe UI";
+    -fx-font-family: "System";
     -fx-font-size: 14px;
     -fx-base: -c-base;
     -fx-background: -c-bg;
@@ -31,17 +20,16 @@
 .label { -fx-text-fill: -c-fg; }
 
 /* ---------------------------------------------------------------- type */
-.h1 { -fx-font-size: 40px; -fx-font-weight: bold; }
-.h2 { -fx-font-size: 24px; -fx-font-weight: bold; }
+.h1 { -fx-font-family: "Georgia"; -fx-font-size: 38px; -fx-font-weight: bold; }
+.h2 { -fx-font-family: "Georgia"; -fx-font-size: 27px; -fx-font-weight: bold; }
 .h3 { -fx-font-size: 17px; -fx-font-weight: bold; }
-.semi { -fx-font-family: "Segoe UI Semibold"; }
+.semi { -fx-font-weight: 600; }
 .lead { -fx-text-fill: -c-muted; -fx-font-size: 15.5px; }
 .muted { -fx-text-fill: -c-muted; }
 .faint { -fx-text-fill: -c-faint; }
 .small { -fx-font-size: 12.5px; }
-.mono { -fx-font-family: "Consolas"; -fx-font-size: 12px; -fx-text-fill: -c-faint; }
-.crumb-text { -fx-font-family: "Consolas"; -fx-font-size: 12.5px; -fx-text-fill: -c-muted; }
-.surf-path { -fx-fill: transparent; -fx-stroke: -c-ul; -fx-stroke-width: 1.2; -fx-opacity: 0.55; }
+.mono { -fx-font-family: "monospace"; -fx-font-size: 12px; -fx-text-fill: -c-faint; }
+.crumb-text { -fx-font-family: "monospace"; -fx-font-size: 12.5px; -fx-text-fill: -c-muted; }
 .brand-name { -fx-font-size: 20px; -fx-font-weight: bold; }
 
 /* ---------------------------------------------------------------- icons */
@@ -56,19 +44,19 @@
 /* -------------------------------------------- buttons: a dark pill leads */
 .btn, .btn-ghost {
     -fx-background-insets: 0;
-    -fx-background-radius: 999;
+    -fx-background-radius: 8;
     -fx-border-color: transparent;
-    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-weight: 600;
     -fx-font-size: 14px;
-    -fx-padding: 10 20 10 20;
+    -fx-padding: 10 16 10 16;
     -fx-graphic-text-gap: 8;
     -fx-cursor: hand;
 }
-.btn { -fx-background-color: -c-fg; -fx-text-fill: -c-bg; }
-.btn .icon { -fx-stroke: -c-bg; }
-.btn:hover { -fx-translate-y: -1; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 20, 0, 0, 8); }
-.btn:pressed { -fx-translate-y: 0; -fx-opacity: 0.88; }
-.btn:focus-visible { -fx-background-color: -c-ul, -c-fg; -fx-background-insets: -3, 0; }
+.btn { -fx-background-color: -c-primary; -fx-text-fill: white; }
+.btn .icon { -fx-stroke: white; }
+.btn:hover { -fx-opacity: 0.90; }
+.btn:pressed { -fx-opacity: 0.80; }
+.btn:focus-visible { -fx-background-color: -c-gold, -c-primary; -fx-background-insets: -3, 0; }
 
 .btn-ghost {
     -fx-background-color: -c-line-strong, -c-bg;
@@ -115,7 +103,7 @@
     -fx-border-color: transparent;
     -fx-padding: 0;
     -fx-text-fill: -c-fg;
-    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-weight: 600;
     -fx-underline: true;
     -fx-cursor: hand;
 }
@@ -135,7 +123,7 @@
     -fx-background-radius: 999;
     -fx-border-color: transparent;
     -fx-text-fill: -c-muted;
-    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-weight: 600;
     -fx-font-size: 12.5px;
     -fx-padding: 6 13 6 13;
     -fx-graphic-text-gap: 7;
@@ -171,7 +159,7 @@
 .text-area { -fx-padding: 1; }
 .text-area .content { -fx-background-color: transparent; -fx-padding: 9 12 9 12; }
 
-.fld-label { -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 13px; }
+.fld-label { -fx-font-weight: 600; -fx-font-size: 13px; }
 .hint { -fx-font-size: 12px; -fx-text-fill: -c-faint; }
 .err { -fx-font-size: 13px; -fx-text-fill: -c-bad; }
 .ok { -fx-font-size: 13px; -fx-text-fill: -c-ok; }
@@ -211,7 +199,7 @@
     -fx-background-insets: 0, 1;
     -fx-background-radius: 999;
     -fx-padding: 6 16 6 16;
-    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-weight: 600;
     -fx-font-size: 13px;
     -fx-text-fill: -c-muted;
 }
@@ -221,7 +209,7 @@
     -fx-background-color: -c-tile;
     -fx-background-radius: 999;
     -fx-padding: 4 10 4 10;
-    -fx-font-family: "Consolas";
+    -fx-font-family: "monospace";
     -fx-font-size: 11.5px;
     -fx-text-fill: -c-muted;
 }
@@ -241,26 +229,27 @@
 
 /* ------------------------------------------- icon tiles (skill colours) */
 .skill { -fx-alignment: center; }
-.skill .icon { -fx-stroke: #FFFFFF; }
-.skill-sky    { -fx-background-color: linear-gradient(to bottom right, #38BDF8, #0284C7); }
-.skill-purple { -fx-background-color: linear-gradient(to bottom right, #A78BFA, #7C3AED); }
-.skill-pink   { -fx-background-color: linear-gradient(to bottom right, #F472B6, #DB2777); }
-.skill-amber  { -fx-background-color: linear-gradient(to bottom right, #FBBF24, #D97706); }
-.skill-green  { -fx-background-color: linear-gradient(to bottom right, #34D399, #059669); }
-.skill-slate  { -fx-background-color: linear-gradient(to bottom right, #A1A1AA, #52525B); }
+.skill .icon { -fx-stroke: -c-muted; }
+.skill-sky .icon { -fx-stroke: #FFFFFF; }
+.skill-sky    { -fx-background-color: -c-brand; }
+.skill-purple { -fx-background-color: -c-tile; }
+.skill-pink   { -fx-background-color: -c-tile; }
+.skill-amber  { -fx-background-color: -c-tile; }
+.skill-green  { -fx-background-color: -c-tile; }
+.skill-slate  { -fx-background-color: -c-tile; }
 
 .avatar {
-    -fx-background-color: linear-gradient(to bottom right, #7DD3FC, #A78BFA);
+    -fx-background-color: -c-tile;
     -fx-background-radius: 999;
     -fx-alignment: center;
 }
-.avatar-letter { -fx-text-fill: #FFFFFF; -fx-font-weight: bold; }
+.avatar-letter { -fx-text-fill: -c-nav-ink; -fx-font-weight: bold; }
 .avatar-ring { -fx-border-color: -c-card; -fx-border-width: 2; -fx-border-radius: 999; }
 
 /* ------------------------------------------------------------ shell */
 .sidebar {
     -fx-background-color: -c-tile-line,
-        linear-gradient(to bottom, -c-paper-top 0%, -c-paper-mid 55%, -c-paper-bot 100%);
+        -c-platform;
     -fx-background-insets: 0, 0 1 0 0;
 }
 .nav-item {
@@ -271,22 +260,23 @@
     -fx-alignment: center-left;
     -fx-cursor: hand;
 }
-.nav-text { -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 15.5px; -fx-text-fill: -c-fg-80; }
+.nav-text { -fx-font-weight: 600; -fx-font-size: 15.5px; -fx-text-fill: -c-fg-80; }
 .nav-tile {
-    -fx-background-color: -c-nav-tile-line, linear-gradient(to bottom right, -c-nav-tile-a, -c-nav-tile-b);
+    -fx-background-color: -c-nav-tile-line, -c-base;
     -fx-background-insets: 0, 1;
     -fx-background-radius: 12, 11;
     -fx-alignment: center;
 }
 .nav-tile .icon { -fx-stroke: -c-nav-ink; }
+.nav-item:hover { -fx-background-color: -c-base; }
 .nav-item.active, .nav-item.active:hover {
     -fx-background-color: -c-tile-line, -c-card;
     -fx-background-insets: 0, 1;
     -fx-background-radius: 16, 15;
 }
-.nav-item.active .nav-text { -fx-font-family: "Segoe UI"; -fx-font-weight: bold; -fx-text-fill: -c-fg; }
+.nav-item.active .nav-text { -fx-text-fill: -c-fg; }
 .nav-item.active .nav-tile {
-    -fx-background-color: linear-gradient(to bottom right, #38BDF8, #0284C7);
+    -fx-background-color: -c-brand;
     -fx-background-insets: 0;
     -fx-background-radius: 12;
 }
@@ -304,12 +294,9 @@
 .acct:hover { -fx-background-color: -c-line-strong, -c-card; }
 .acct-name { -fx-font-size: 15px; -fx-font-weight: bold; }
 
-/* The painted sky, washed thin over the top of each page. */
-.main { -fx-background-color: linear-gradient(from 0px 0px to 0px 460px, -c-sky 0%, -c-bg 100%); }
+.main { -fx-background-color: -c-bg; }
 
-.wave-1 { -fx-fill: -c-wave-1; }
-.wave-2 { -fx-fill: -c-wave-2; }
-.wave-3 { -fx-fill: -c-wave-3; }
+
 
 .scrim { -fx-background-color: -c-scrim; }
 .profile-panel { -fx-background-color: -c-card; }
@@ -334,7 +321,7 @@
 .progress-bar { -fx-indeterminate-bar-length: 60; }
 .progress-bar > .track { -fx-background-color: -c-tile; -fx-background-insets: 0; -fx-background-radius: 999; }
 .progress-bar > .bar {
-    -fx-background-color: linear-gradient(to right, #38BDF8, #0284C7);
+    -fx-background-color: -c-ul;
     -fx-background-insets: 0;
     -fx-background-radius: 999;
     -fx-padding: 3;
@@ -398,7 +385,7 @@
     -fx-spacing: 8;
 }
 .stat-value { -fx-font-size: 30px; -fx-font-weight: bold; }
-.cal-head { -fx-font-family: "Consolas"; -fx-font-size: 11.5px; -fx-text-fill: -c-faint; }
+.cal-head { -fx-font-family: "monospace"; -fx-font-size: 11.5px; -fx-text-fill: -c-faint; }
 .day {
     -fx-background-color: transparent;
     -fx-background-insets: 0;
@@ -437,7 +424,7 @@
 }
 .habit-row:hover { -fx-background-color: -c-line-strong, -c-tile; }
 .habit-row.done, .habit-row.done:hover { -fx-background-color: -c-ok-line, -c-ok-bg; }
-.habit-title { -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 15px; }
+.habit-title { -fx-font-weight: 600; -fx-font-size: 15px; }
 .habit-row.done .habit-title { -fx-text-fill: -c-muted; }
 .habit-row.done .habit-title .text { -fx-strikethrough: true; }
 .check {
@@ -451,7 +438,7 @@
 .check:hover { -fx-background-color: -c-ul, -c-bg; }
 .check:hover .icon { -fx-stroke: -c-line-strong; }
 .check.on, .check.on:hover {
-    -fx-background-color: linear-gradient(to bottom right, #34D399, #059669);
+    -fx-background-color: #059669;
     -fx-background-insets: 0;
 }
 .check.on .icon, .check.on:hover .icon { -fx-stroke: #FFFFFF; }
@@ -495,7 +482,7 @@
     -fx-cursor: open-hand;
 }
 .task-card:hover { -fx-background-color: -c-line-strong, -c-card; }
-.task-title { -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 14.5px; }
+.task-title { -fx-font-weight: 600; -fx-font-size: 14.5px; }
 .task-desc { -fx-font-size: 12.5px; -fx-text-fill: -c-muted; }
 
 .menu-button.plain {
@@ -518,7 +505,7 @@
     -fx-padding: 8 14 8 12;
     -fx-graphic-text-gap: 8;
     -fx-text-fill: -c-muted;
-    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-weight: 600;
     -fx-cursor: hand;
 }
 .swatch:hover { -fx-text-fill: -c-fg; }
@@ -541,14 +528,52 @@
     -fx-background-radius: 999;
     -fx-border-color: transparent;
     -fx-text-fill: -c-muted;
-    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-weight: 600;
     -fx-padding: 9 20 9 20;
     -fx-cursor: hand;
 }
 .dialog-pane .button:hover { -fx-background-color: -c-fg, -c-bg; -fx-text-fill: -c-fg; }
 .dialog-pane .button:default { -fx-background-color: -c-fg; -fx-background-insets: 0; -fx-text-fill: -c-bg; }
-.dialog-pane .button:default:hover { -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 18, 0, 0, 6); }
+.dialog-pane .button:default:hover { -fx-opacity: 0.90; }
 .dialog-pane .button.danger { -fx-background-color: #DC2626; -fx-background-insets: 0; -fx-text-fill: #FFFFFF; }
 .dialog-pane .button:disabled { -fx-opacity: 0.4; }
 
 .dialog-root { -fx-background-color: -c-platform; -fx-padding: 24 26 24 26; }
+
+.auth-screen { -fx-background-color: -c-bg; }
+.auth-card {
+    -fx-background-color: -c-card;
+    -fx-background-radius: 16;
+    -fx-border-color: -c-tile-line;
+    -fx-border-radius: 16;
+    -fx-padding: 32;
+}
+.home-action { -fx-min-height: 72; }
+.sidebar .brand-name { -fx-font-size: 18px; }
+.icon-btn:focused, .home-action:focused, .menu-button:focused,
+.nav-item:focused, .acct:focused, .board-card:focused {
+    -fx-border-color: -c-ul;
+    -fx-border-radius: 8;
+}
+
+/* Shared winter illustration and surfaces across the planner. */
+.winter-village { -fx-background-color: #152944; }
+.winter-form { -fx-background-color: -c-bg; }
+.winter-form .auth-card {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 20 12;
+}
+.winter-form .h2 { -fx-font-size: 30px; }
+.winter-poster .brand-name { -fx-text-fill: #FFF4DF; }
+.brand-mark { -fx-background-color: -c-brand; }
+.brand-mark .icon { -fx-stroke: #FFEBBC; }
+.poster-heading { -fx-background-color: linear-gradient(to bottom, rgba(13,30,55,0.72) 0%, rgba(13,30,55,0.58) 72%, transparent 100%); }
+.poster-date { -fx-font-family: "Georgia"; -fx-font-size: 48px; -fx-text-fill: #FFF4DF; }
+.poster-weekday { -fx-font-size: 17px; -fx-text-fill: #FFDFAB; }
+.banner-shade { -fx-background-color: linear-gradient(to right, #152944 0%, rgba(21,41,68,0.90) 24%, transparent 76%); }
+.winter-banner .h1 { -fx-text-fill: #FFF4DF; }
+.winter-banner .lead { -fx-text-fill: #FFE0A9; }
+.profile-panel .check-box { -fx-text-fill: -c-fg; -fx-padding: 8 0; }
+.profile-panel .check-box:selected .box { -fx-background-color: -c-brand; }
+.profile-panel .check-box:selected .mark { -fx-background-color: white; }

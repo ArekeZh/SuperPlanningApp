@@ -24,7 +24,7 @@ public final class AIService {
     private AIService() { }
 
     /** Новый ассистент с пустой историей для этого пользователя. */
-    public static PlanningAgent newAgent(User user) throws AiException {
+    public static PlanningAgent newAgent(int userId) throws AiException {
         Dotenv env = Dotenv.configure().ignoreIfMissing().load();
         String key = env.get("GOOGLE_API_KEY");
         if (key == null || key.isBlank()) {
@@ -34,7 +34,7 @@ public final class AIService {
         String model = env.get("GEMINI_MODEL", DEFAULT_MODEL).trim();
         try {
             return new PlanningAgent(new GeminiHttpClient(key.trim(), model),
-                    new BoardTools(new DaoBoardGateway(), user.getId()), LocalDate::now);
+                    new BoardTools(new DaoBoardGateway(), userId), LocalDate::now);
         } catch (IllegalArgumentException e) {
             throw new AiException(0, e.getMessage());
         }
