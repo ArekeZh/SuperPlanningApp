@@ -24,7 +24,8 @@ public class DatabaseConnection {
             String url = "jdbc:postgresql://" +
                     dotenv.get("DB_HOST") + ":" +
                     dotenv.get("DB_PORT") + "/" +
-                    dotenv.get("DB_NAME");
+                    dotenv.get("DB_NAME") +
+                    "?sslmode=require&prepareThreshold=0";
 
             config.setJdbcUrl(url);
             config.setUsername(dotenv.get("DB_USER"));
