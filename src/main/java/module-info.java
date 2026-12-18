@@ -1,5 +1,6 @@
 module com.example.superplanningapp {
     requires javafx.controls;
+    requires javafx.media;
     requires java.net.http;
     requires java.prefs;
     requires java.sql;

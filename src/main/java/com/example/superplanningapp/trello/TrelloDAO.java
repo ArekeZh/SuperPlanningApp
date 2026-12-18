@@ -6,6 +6,7 @@ import com.example.superplanningapp.db.Sql;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -187,12 +188,42 @@ public final class TrelloDAO {
     }
 
     public static Card createCard(String title, String description, int listId) {
-        return Sql.first("INSERT INTO cards (title, description, list_id) VALUES (?, ?, ?) RETURNING *",
-                TrelloDAO::readCard, title, description, listId);
+        return createCard(title, description, listId, null);
+    }
+
+    public static Card createCard(String title, String description, int listId, LocalDate dueDate) {
+        return Sql.first("INSERT INTO cards (title, description, list_id, due_date) VALUES (?, ?, ?, ?) RETURNING *",
+                TrelloDAO::readCard, title, description, listId, dueDate);
+    }
+
+    public static boolean setDueDate(int cardId, LocalDate date) {
+        return Sql.update("UPDATE cards SET due_date = ? WHERE id = ?", date, cardId);
+    }
+
+    public static List<DueTask> getDueTasks(int userId, LocalDate through) {
+        return Sql.list("""
+                SELECT c.*, b.id AS board_id, b.title AS board_title, b.description AS board_description,
+                       b.user_id AS owner_id, b.created_at AS board_created_at
+                FROM cards c JOIN lists l ON c.list_id = l.id JOIN boards b ON l.board_id = b.id
+                WHERE c.due_date <= ? AND (b.user_id = ? OR EXISTS (
+                    SELECT 1 FROM board_members m WHERE m.board_id = b.id AND m.user_id = ?
+                ))
+                ORDER BY c.due_date, b.id, c.id
+                """, row -> new DueTask(readCard(row), new Board(row.getInt("board_id"), row.getString("board_title"),
+                        row.getString("board_description"), row.getInt("owner_id"),
+                        row.getObject("board_created_at", LocalDateTime.class))), through, userId, userId);
     }
 
     public static boolean moveCard(int cardId, int listId) {
         return Sql.update("UPDATE cards SET list_id = ? WHERE id = ?", listId, cardId);
+    }
+
+    public static boolean moveCard(int cardId, int fromList, int toList) {
+        return Sql.update("""
+                UPDATE cards SET list_id = target.id
+                FROM lists source JOIN lists target ON target.board_id = source.board_id
+                WHERE cards.id = ? AND cards.list_id = source.id AND source.id = ? AND target.id = ?
+                """, cardId, fromList, toList);
     }
 
     public static boolean deleteCard(int cardId) {
@@ -200,7 +231,11 @@ public final class TrelloDAO {
     }
 
     private static Card readCard(ResultSet row) throws SQLException {
-        return new Card(row.getInt("id"), row.getString("title"), row.getString("description"), row.getInt("list_id"));
+        return new Card(row.getInt("id"), row.getString("title"), row.getString("description"),
+                row.getInt("list_id"), row.getObject("due_date", LocalDate.class));
+    }
+
+    public record DueTask(Card card, Board board) {
     }
 
     public record Invitation(int id, String personName, String boardName, String status, LocalDateTime createdAt) {

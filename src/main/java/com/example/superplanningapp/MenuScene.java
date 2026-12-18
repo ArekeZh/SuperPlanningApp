@@ -8,6 +8,7 @@ import com.example.superplanningapp.trello.Board;
 import com.example.superplanningapp.trello.TrelloBoardScene;
 import com.example.superplanningapp.trello.TrelloHomeScene;
 import com.example.superplanningapp.ui.Icons;
+import com.example.superplanningapp.ui.ChristmasMusic;
 import com.example.superplanningapp.ui.Theme;
 import com.example.superplanningapp.ui.Snowfall;
 import com.example.superplanningapp.ui.Ui;
@@ -62,6 +63,7 @@ public class MenuScene {
     private static final List<Node> collapsedOnly = new ArrayList<>();
     private static HBox topBar;
     private static Button logoutBtn;
+    private static ChristmasMusic music;
     private static StackPane acctAvatarHost;
     private static Label acctName;
 
@@ -113,7 +115,7 @@ public class MenuScene {
                 homeRow(Icons.KANBAN, "Доски", "Списки задач и совместная работа", MenuScene::openBoards),
                 homeRow(Icons.HABITS, "Привычки", "Календарь и отметки о выполнении", MenuScene::openHabits),
                 homeRow(Icons.SPARKLES, "AI-ассистент", "Планирование и создание досок с Gemini", MenuScene::openAI));
-        setContent(Ui.page(banner, rows));
+        setContent(Ui.page(banner, new TodayView(currentUser.id()), rows));
     }
 
     public static void openBoards() {
@@ -187,13 +189,11 @@ public class MenuScene {
         logoutBtn.setTooltip(Ui.tip("Выйти из аккаунта"));
         logoutBtn.setOnAction(e -> currentStage.setScene(LoginScene.createLoginScene(currentStage)));
 
+        music = new ChristmasMusic();
         VBox foot = new VBox(10, acct, logoutBtn);
         foot.setPadding(new Insets(18, 14, 8, 14));
 
-        StackPane village = Ui.village("winter-footer");
-        village.setMinHeight(72);
-        village.setPrefHeight(96);
-        side.getChildren().addAll(topBar, nav, Ui.vgrow(), foot, village);
+        side.getChildren().addAll(topBar, nav, Ui.vgrow(), foot, music);
         return side;
     }
 
@@ -253,6 +253,7 @@ public class MenuScene {
         topBar.setAlignment(collapsed ? Pos.CENTER : Pos.CENTER_LEFT);
         topBar.setPadding(collapsed ? new Insets(24, 0, 0, 0) : new Insets(24, 16, 0, 20));
         navItems.values().forEach(i -> i.setAlignment(collapsed ? Pos.CENTER : Pos.CENTER_LEFT));
+        music.setCompact(collapsed);
         logoutBtn.setContentDisplay(collapsed ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.LEFT);
     }
 

@@ -121,7 +121,7 @@ public class TrelloHomeScene {
     }
 
     private VBox emptyState(User user) {
-        Button create = Ui.primary("Создать доску", Icons.PLUS);
+        Button create = Ui.primary("Создать первую доску", Icons.PLUS);
         create.setOnAction(e -> showCreateBoardDialog(user));
         Label hint = Ui.wrap("Создайте первую доску или примите приглашение от друга — оно появится в уведомлениях.", "muted");
         hint.setMaxWidth(380);

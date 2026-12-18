@@ -35,6 +35,8 @@ sh ./mvnw javafx:run
 
 Для чата добавьте `GOOGLE_API_KEY` в `.env`. При необходимости выберите другую доступную модель через `GEMINI_MODEL`. Доски и привычки работают без ключа Gemini.
 
+Для существующей базы повторно выполните [database/schema.sql](database/schema.sql) в pgAdmin или SQL Editor Supabase. Скрипт добавит необязательное поле срока к существующим карточкам.
+
 ## Код и тесты
 
 - Основные экраны и навигация находятся в `src/main/java/com/example/superplanningapp`.

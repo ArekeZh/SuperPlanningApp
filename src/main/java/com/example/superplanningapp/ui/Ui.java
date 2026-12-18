@@ -24,6 +24,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
@@ -375,7 +376,19 @@ public final class Ui {
         snow.setOnAction(event -> Theme.setSnow(snow.isSelected()));
         HBox themeRow = new HBox(12, label("Тема", "semi"), hgrow(), themeSwitch());
         themeRow.setAlignment(Pos.CENTER_LEFT);
-        return new VBox(10, crumb("Оформление"), themeRow, snow);
+        Slider volume = new Slider(0, 100, Theme.musicVolumeProperty().get());
+        volume.setAccessibleText("Громкость музыки");
+        volume.setBlockIncrement(5);
+        volume.valueProperty().addListener((obs, old, value) -> Theme.setMusicVolume(value.doubleValue()));
+        Label percent = label(Math.round(volume.getValue()) + "%", "small");
+        percent.textProperty().bind(Bindings.createStringBinding(
+                () -> Math.round(volume.getValue()) + "%", volume.valueProperty()));
+        HBox volumeRow = new HBox(10, volume, percent);
+        volumeRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(volume, Priority.ALWAYS);
+        Label volumeLabel = label("Громкость музыки", "semi");
+        volumeLabel.setLabelFor(volume);
+        return new VBox(10, crumb("Оформление"), themeRow, snow, new VBox(4, volumeLabel, volumeRow));
     }
 
     public static StackPane village(String variant) {

@@ -20,16 +20,16 @@
 .label { -fx-text-fill: -c-fg; }
 
 /* ---------------------------------------------------------------- type */
-.h1 { -fx-font-family: "Georgia"; -fx-font-size: 38px; -fx-font-weight: bold; }
-.h2 { -fx-font-family: "Georgia"; -fx-font-size: 27px; -fx-font-weight: bold; }
+.h1 { -fx-font-size: 38px; -fx-font-weight: bold; }
+.h2 { -fx-font-size: 27px; -fx-font-weight: bold; }
 .h3 { -fx-font-size: 17px; -fx-font-weight: bold; }
 .semi { -fx-font-weight: 600; }
 .lead { -fx-text-fill: -c-muted; -fx-font-size: 15.5px; }
 .muted { -fx-text-fill: -c-muted; }
 .faint { -fx-text-fill: -c-faint; }
 .small { -fx-font-size: 12.5px; }
-.mono { -fx-font-family: "monospace"; -fx-font-size: 12px; -fx-text-fill: -c-faint; }
-.crumb-text { -fx-font-family: "monospace"; -fx-font-size: 12.5px; -fx-text-fill: -c-muted; }
+.mono { -fx-font-size: 12px; -fx-text-fill: -c-faint; }
+.crumb-text { -fx-font-size: 12.5px; -fx-text-fill: -c-muted; }
 .brand-name { -fx-font-size: 20px; -fx-font-weight: bold; }
 
 /* ---------------------------------------------------------------- icons */
@@ -209,7 +209,6 @@
     -fx-background-color: -c-tile;
     -fx-background-radius: 999;
     -fx-padding: 4 10 4 10;
-    -fx-font-family: "monospace";
     -fx-font-size: 11.5px;
     -fx-text-fill: -c-muted;
 }
@@ -385,7 +384,7 @@
     -fx-spacing: 8;
 }
 .stat-value { -fx-font-size: 30px; -fx-font-weight: bold; }
-.cal-head { -fx-font-family: "monospace"; -fx-font-size: 11.5px; -fx-text-fill: -c-faint; }
+.cal-head { -fx-font-size: 11.5px; -fx-text-fill: -c-faint; }
 .day {
     -fx-background-color: transparent;
     -fx-background-insets: 0;
@@ -569,7 +568,7 @@
 .brand-mark { -fx-background-color: -c-brand; }
 .brand-mark .icon { -fx-stroke: #FFEBBC; }
 .poster-heading { -fx-background-color: linear-gradient(to bottom, rgba(13,30,55,0.72) 0%, rgba(13,30,55,0.58) 72%, transparent 100%); }
-.poster-date { -fx-font-family: "Georgia"; -fx-font-size: 48px; -fx-text-fill: #FFF4DF; }
+.poster-date { -fx-font-size: 48px; -fx-text-fill: #FFF4DF; }
 .poster-weekday { -fx-font-size: 17px; -fx-text-fill: #FFDFAB; }
 .banner-shade { -fx-background-color: linear-gradient(to right, #152944 0%, rgba(21,41,68,0.90) 24%, transparent 76%); }
 .winter-banner .h1 { -fx-text-fill: #FFF4DF; }
@@ -577,3 +576,22 @@
 .profile-panel .check-box { -fx-text-fill: -c-fg; -fx-padding: 8 0; }
 .profile-panel .check-box:selected .box { -fx-background-color: -c-brand; }
 .profile-panel .check-box:selected .mark { -fx-background-color: white; }
+
+.music-shade { -fx-background-color: linear-gradient(to right, rgba(12,29,46,.63), rgba(12,29,46,.77)); }
+.music-controls { -fx-padding: 10 14; }
+.music-cover {
+    -fx-background-image: url("../music/cover.jpg");
+    -fx-background-size: contain;
+    -fx-background-repeat: no-repeat;
+    -fx-background-position: center;
+}
+.music-title { -fx-text-fill: #fff8e8; -fx-font-size: 15px; -fx-font-weight: bold; }
+.music-artist { -fx-text-fill: #ffe1a7; -fx-font-size: 12px; }
+.music-toggle { -fx-background-color: #fff1d5; -fx-background-radius: 40; }
+.music-toggle:hover { -fx-background-color: #ffe1a7; }
+.music-toggle .icon { -fx-stroke: #203b36; -fx-stroke-width: 3; }
+.music-controls .slider .track { -fx-background-color: #bcc7c8; -fx-pref-height: 4; }
+.music-controls .slider .thumb { -fx-background-color: #ffda97; -fx-padding: 5; }
+.music-controls .slider:focused .thumb { -fx-background-color: white; }
+
+.move-notice { -fx-padding: 8 14; }

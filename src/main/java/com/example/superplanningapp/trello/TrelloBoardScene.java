@@ -2,12 +2,17 @@ package com.example.superplanningapp.trello;
 
 import com.example.superplanningapp.MenuScene;
 import com.example.superplanningapp.ui.Icons;
+import com.example.superplanningapp.ui.Dates;
 import com.example.superplanningapp.ui.Ui;
+import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
+import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.control.Button;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
@@ -27,6 +32,10 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
 /** Доска: колонки-списки с карточками задач, перетаскивание между колонками. */
 public class TrelloBoardScene {
 
@@ -37,6 +46,12 @@ public class TrelloBoardScene {
     private static final DataFormat TASK_ID = new DataFormat("application/x-superplanning-task");
     private final Board board;
     private final HBox lists = new HBox(16);
+    private final TextField search = new TextField();
+    private final List<FilteredList<Card>> cardFilters = new ArrayList<>();
+    private final Label moveMessage = Ui.wrap("", "small");
+    private final Button undo = Ui.ghost("Отменить", null);
+    private final HBox notice = new HBox(12, moveMessage, undo);
+    private boolean moving;
     private long listRequest;
     private final ProgressIndicator spinner = new ProgressIndicator();
 
@@ -73,7 +88,24 @@ public class TrelloBoardScene {
         StackPane centre = new StackPane(scrollPane, spinner);
         VBox.setVgrow(centre, Priority.ALWAYS);
 
-        VBox root = new VBox(20, back, head, centre);
+        search.setPromptText("Поиск по названию задачи");
+        search.setAccessibleText("Поиск по названию задачи");
+        search.setPrefWidth(320);
+        Button clear = Ui.iconButton(Icons.X, "Очистить поиск");
+        clear.disableProperty().bind(search.textProperty().isEmpty());
+        clear.setOnAction(event -> search.clear());
+        HBox searchRow = new HBox(6, search, clear);
+        searchRow.setAlignment(Pos.CENTER_LEFT);
+        search.textProperty().addListener((obs, old, text) ->
+                cardFilters.forEach(cards -> cards.setPredicate(card -> matches(card, text))));
+
+        notice.setAlignment(Pos.CENTER_LEFT);
+        notice.getStyleClass().addAll("platform", "move-notice");
+        notice.managedProperty().bind(notice.visibleProperty());
+        notice.setVisible(false);
+        undo.managedProperty().bind(undo.visibleProperty());
+
+        VBox root = new VBox(16, back, head, searchRow, centre, notice);
         root.setPadding(new Insets(28, 52, 28, 52));
         reloadLists();
 
@@ -99,6 +131,7 @@ public class TrelloBoardScene {
             if (request != listRequest) return;
             spinner.setVisible(false);
             lists.getChildren().clear();
+            cardFilters.clear();
             if (columns.isEmpty()) {
                 VBox empty = new VBox(8, Ui.label("Списков пока нет", "h3"),
                         Ui.wrap("Создайте список, чтобы добавить в него задачи", "muted"));
@@ -168,10 +201,29 @@ public class TrelloBoardScene {
         cardsScroll.setFitToWidth(true);
         cardsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox.setVgrow(cardsScroll, Priority.ALWAYS);
-        loadCardsForColumn(cardsContainer, list.getId(), count);
+        var source = FXCollections.<Card>observableArrayList();
+        FilteredList<Card> filtered = new FilteredList<>(source, card -> matches(card, search.getText()));
+        cardFilters.add(filtered);
+        Runnable render = () -> {
+            count.setText(String.valueOf(filtered.size()));
+            cardsContainer.getChildren().setAll(filtered.stream().map(this::createCardBox).toList());
+            if (filtered.isEmpty()) {
+                String text = source.isEmpty() ? "В списке пока нет задач" : "Совпадений нет";
+                cardsContainer.getChildren().add(Ui.wrap(text, "muted", "small"));
+            }
+        };
+        filtered.addListener((ListChangeListener<Card>) change -> render.run());
+        Runnable loadCards = () -> Ui.load(() -> TrelloDAO.getCardsByList(list.getId()), cards -> {
+            source.setAll(cards);
+            render.run();
+        }, error -> {
+            count.setText("—");
+            cardsContainer.getChildren().setAll(Ui.wrap("Не удалось загрузить задачи", "err"));
+        });
+        loadCards.run();
 
         // Добавление карточки: кнопка раскрывается в форму
-        Button addToggle = Ui.ghost("Добавить задачу", Icons.PLUS);
+        Button addToggle = Ui.ghost("Добавить карточку", Icons.PLUS);
         addToggle.getStyleClass().add("btn-sm");
         addToggle.setMaxWidth(Double.MAX_VALUE);
 
@@ -186,7 +238,8 @@ public class TrelloBoardScene {
         Button cancelBtn = Ui.iconButton(Icons.X, "Отмена");
         HBox formButtons = new HBox(6, addCardBtn, cancelBtn);
         formButtons.setAlignment(Pos.CENTER_LEFT);
-        VBox form = new VBox(8, cardTitleField, cardDescField, formButtons);
+        DatePicker dueDate = deadlinePicker(null);
+        VBox form = new VBox(8, cardTitleField, cardDescField, deadlineField(dueDate), formButtons);
 
         VBox addSection = new VBox(addToggle);
         addToggle.setOnAction(e -> {
@@ -196,17 +249,26 @@ public class TrelloBoardScene {
         cancelBtn.setOnAction(e -> {
             cardTitleField.clear();
             cardDescField.clear();
+            dueDate.setValue(null);
             addSection.getChildren().setAll(addToggle);
         });
         Runnable addCard = () -> {
+            if (addCardBtn.isDisabled()) return;
             String t = cardTitleField.getText().trim();
             if (t.isEmpty()) return;
             String d = cardDescField.getText().trim();
-            Ui.databaseAction(column, () -> TrelloDAO.createCard(t, d, list.getId()), () -> {
+            LocalDate date = dueDate.getValue();
+            addCardBtn.setDisable(true);
+            Ui.load(() -> TrelloDAO.createCard(t, d, list.getId(), date), saved -> {
+                addCardBtn.setDisable(false);
                 cardTitleField.clear();
                 cardDescField.clear();
                 cardTitleField.requestFocus();
-                loadCardsForColumn(cardsContainer, list.getId(), count);
+                dueDate.setValue(null);
+                loadCards.run();
+            }, error -> {
+                addCardBtn.setDisable(false);
+                Ui.showDatabaseError(column);
             });
         };
         addCardBtn.setOnAction(e -> addCard.run());
@@ -218,14 +280,23 @@ public class TrelloBoardScene {
         return column;
     }
 
-    private void loadCardsForColumn(VBox container, int listId, Label count) {
-        Ui.load(() -> TrelloDAO.getCardsByList(listId), cards -> {
-            count.setText(String.valueOf(cards.size()));
-            container.getChildren().setAll(cards.stream().map(this::createCardBox).toList());
-        }, error -> {
-            count.setText("—");
-            container.getChildren().setAll(Ui.wrap("Не удалось загрузить задачи", "err"));
-        });
+    private static boolean matches(Card card, String search) {
+        return card.getTitle().toLowerCase(Ui.RU).contains(search.strip().toLowerCase(Ui.RU));
+    }
+
+    private static DatePicker deadlinePicker(LocalDate date) {
+        DatePicker picker = new DatePicker(date);
+        picker.setEditable(false);
+        picker.setPromptText("Без срока");
+        picker.setAccessibleText("Срок выполнения");
+        return picker;
+    }
+
+    private static VBox deadlineField(DatePicker picker) {
+        Button clear = Ui.iconButton(Icons.X, "Убрать срок");
+        clear.disableProperty().bind(picker.valueProperty().isNull());
+        clear.setOnAction(event -> picker.setValue(null));
+        return new VBox(4, Ui.label("Срок выполнения", "small"), new HBox(6, picker, clear));
     }
 
     private VBox createCardBox(Card card) {
@@ -237,7 +308,15 @@ public class TrelloBoardScene {
         deleteBtn.setGraphic(Icons.of(Icons.X, 14));
         deleteBtn.setStyle("-fx-padding: 3; -fx-background-radius: 8;"); // компактно, чтобы не раздувать строку
 
-        HBox titleRow = new HBox(6, titleLabel, deleteBtn);
+        Button deadline = Ui.iconButton(Icons.CALENDAR, "Изменить срок");
+        deadline.setOnAction(event -> {
+            DatePicker picker = deadlinePicker(card.getDueDate());
+            if (Ui.form("Срок выполнения", "Сохранить", deadlineField(picker), null, picker, MenuScene.getStage())) {
+                LocalDate date = picker.getValue();
+                changeBoard(() -> TrelloDAO.setDueDate(card.getId(), date));
+            }
+        });
+        HBox titleRow = new HBox(6, titleLabel, deadline, deleteBtn);
         titleRow.setAlignment(Pos.TOP_LEFT);
 
         VBox cardBox = new VBox(titleRow);
@@ -245,6 +324,12 @@ public class TrelloBoardScene {
         cardBox.setUserData(card);
         if (card.getDescription() != null && !card.getDescription().isBlank()) {
             cardBox.getChildren().add(Ui.wrap(card.getDescription(), "task-desc"));
+        }
+
+        if (card.getDueDate() != null) {
+            LocalDate today = LocalDate.now();
+            cardBox.getChildren().add(Ui.label(Dates.deadline(card.getDueDate(), today),
+                    "chip", card.getDueDate().isBefore(today) ? "bad" : null));
         }
 
         deleteBtn.setOnAction(e -> changeBoard(() -> TrelloDAO.deleteCard(card.getId())));
@@ -265,7 +350,10 @@ public class TrelloBoardScene {
 
     private void setupDragAndDrop(VBox column, int listId) {
         column.setOnDragOver(event -> {
-            if (event.getDragboard().hasContent(TASK_ID)) event.acceptTransferModes(TransferMode.MOVE);
+            if (!moving && event.getGestureSource() instanceof Node source && source.getUserData() instanceof Card card
+                    && card.getListId() != listId && event.getDragboard().hasContent(TASK_ID)) {
+                event.acceptTransferModes(TransferMode.MOVE);
+            }
             event.consume();
         });
         column.setOnDragEntered(event -> {
@@ -275,11 +363,35 @@ public class TrelloBoardScene {
         column.setOnDragDropped(event -> {
             column.getStyleClass().removeAll("drop");
             Object payload = event.getDragboard().getContent(TASK_ID);
-            if (payload instanceof Integer cardId) {
-                changeBoard(() -> TrelloDAO.moveCard(cardId, listId));
+            boolean accepted = !moving && payload instanceof Integer
+                    && event.getGestureSource() instanceof Node source && source.getUserData() instanceof Card card
+                    && card.getListId() != listId;
+            if (accepted) {
+                Card card = (Card) ((Node) event.getGestureSource()).getUserData();
+                move(card.getId(), card.getListId(), listId, false);
             }
-            event.setDropCompleted(payload instanceof Integer);
+            event.setDropCompleted(accepted);
             event.consume();
+        });
+    }
+
+    private void move(int cardId, int from, int to, boolean reverting) {
+        if (moving) return;
+        moving = true;
+        undo.setDisable(true);
+        Ui.load(() -> TrelloDAO.moveCard(cardId, from, to), changed -> {
+            moving = false;
+            undo.setDisable(false);
+            undo.setVisible(changed && !reverting);
+            undo.setOnAction(event -> move(cardId, to, from, true));
+            moveMessage.setText(!changed ? "Место карточки уже изменилось"
+                    : reverting ? "Перемещение отменено" : "Карточка перемещена");
+            notice.setVisible(true);
+            reloadLists();
+        }, error -> {
+            moving = false;
+            undo.setDisable(false);
+            Ui.showDatabaseError(lists);
         });
     }
 
