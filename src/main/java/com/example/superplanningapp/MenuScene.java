@@ -1,6 +1,7 @@
 package com.example.superplanningapp;
 
 import com.example.superplanningapp.account.LoginScene;
+import com.example.superplanningapp.account.RememberedLogin;
 import com.example.superplanningapp.account.User;
 import com.example.superplanningapp.account.UserDAO;
 import com.example.superplanningapp.habits.HabitTrackerScene;
@@ -126,7 +127,7 @@ public class MenuScene {
     /** Открыть конкретную доску (например, только что созданную ассистентом). */
     public static void openBoard(Board board) {
         select("boards");
-        setContent(TrelloBoardScene.createBoardView(board));
+        setContent(TrelloBoardScene.createBoardView(board, currentUser.id()));
     }
 
     public static void openHabits() {
@@ -187,7 +188,18 @@ public class MenuScene {
         logoutBtn = Ui.ghost("Выйти", Icons.LOGOUT);
         logoutBtn.setMaxWidth(Double.MAX_VALUE);
         logoutBtn.setTooltip(Ui.tip("Выйти из аккаунта"));
-        logoutBtn.setOnAction(e -> currentStage.setScene(LoginScene.createLoginScene(currentStage)));
+        logoutBtn.setOnAction(event -> {
+            Stage stage = currentStage;
+            logoutBtn.setDisable(true);
+            Ui.load(() -> {
+                RememberedLogin.forget();
+                return null;
+            }, ignored -> stage.setScene(LoginScene.createLoginScene(stage)),
+                    error -> {
+                        stage.setScene(LoginScene.createLoginScene(stage));
+                        Ui.error("Выход", "Вход на этом компьютере сброшен. Сервер не подтвердил отзыв токена.", stage);
+                    });
+        });
 
         music = new ChristmasMusic();
         VBox foot = new VBox(10, acct, logoutBtn);

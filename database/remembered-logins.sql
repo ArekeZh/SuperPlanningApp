@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS remembered_logins (
+    token_hash CHAR(64) PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL
+);
+ALTER TABLE remembered_logins ENABLE ROW LEVEL SECURITY;

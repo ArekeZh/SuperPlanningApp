@@ -183,6 +183,16 @@ public final class TrelloDAO {
         return new TrelloList(row.getInt("id"), row.getString("title"), row.getInt("board_id"), row.getString("color"));
     }
 
+    public static List<Card> getBoardCards(int boardId, int userId) {
+        return Sql.list("""
+                SELECT c.* FROM cards c JOIN lists l ON c.list_id = l.id JOIN boards b ON l.board_id = b.id
+                WHERE b.id = ? AND (b.user_id = ? OR EXISTS (
+                    SELECT 1 FROM board_members m WHERE m.board_id = b.id AND m.user_id = ?
+                ))
+                ORDER BY c.card_order, c.id
+                """, TrelloDAO::readCard, boardId, userId, userId);
+    }
+
     public static List<Card> getCardsByList(int listId) {
         return Sql.list("SELECT * FROM cards WHERE list_id = ? ORDER BY card_order, id", TrelloDAO::readCard, listId);
     }

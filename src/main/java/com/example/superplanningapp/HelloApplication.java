@@ -13,7 +13,7 @@ public class HelloApplication extends Application {
         stage.setHeight(800);
         stage.setMinWidth(1000);
         stage.setMinHeight(700);
-        stage.setScene(LoginScene.createLoginScene(stage));
+        stage.setScene(LoginScene.startupScene(stage));
         stage.setMaximized(true);
         stage.show();
     }

@@ -595,3 +595,5 @@
 .music-controls .slider:focused .thumb { -fx-background-color: white; }
 
 .move-notice { -fx-padding: 8 14; }
+
+.remember-login { -fx-text-fill: -c-fg; }

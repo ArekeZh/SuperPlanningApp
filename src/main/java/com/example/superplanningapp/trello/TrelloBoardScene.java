@@ -4,12 +4,17 @@ import com.example.superplanningapp.MenuScene;
 import com.example.superplanningapp.ui.Icons;
 import com.example.superplanningapp.ui.Dates;
 import com.example.superplanningapp.ui.Ui;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.collections.ListChangeListener;
 import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.control.Button;
 import javafx.scene.control.DatePicker;
@@ -31,10 +36,15 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.stage.Window;
+import javafx.util.Duration;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.stream.Collectors;
 
 /** Доска: колонки-списки с карточками задач, перетаскивание между колонками. */
 public class TrelloBoardScene {
@@ -45,6 +55,12 @@ public class TrelloBoardScene {
 
     private static final DataFormat TASK_ID = new DataFormat("application/x-superplanning-task");
     private final Board board;
+    private final int userId;
+    private final Map<Integer, ObservableList<Card>> columnCards = new HashMap<>();
+    private final Timeline refresh = new Timeline(new KeyFrame(Duration.seconds(3), event -> refreshCards()));
+    private ObservableValue<Boolean> showing;
+    private boolean refreshing;
+    private boolean dragging;
     private final HBox lists = new HBox(16);
     private final TextField search = new TextField();
     private final List<FilteredList<Card>> cardFilters = new ArrayList<>();
@@ -55,12 +71,13 @@ public class TrelloBoardScene {
     private long listRequest;
     private final ProgressIndicator spinner = new ProgressIndicator();
 
-    private TrelloBoardScene(Board board) {
+    private TrelloBoardScene(Board board, int userId) {
         this.board = board;
+        this.userId = userId;
     }
 
-    public static Node createBoardView(Board board) {
-        return new TrelloBoardScene(board).build();
+    public static Node createBoardView(Board board, int userId) {
+        return new TrelloBoardScene(board, userId).build();
     }
 
     private Node build() {
@@ -107,7 +124,18 @@ public class TrelloBoardScene {
 
         VBox root = new VBox(16, back, head, searchRow, centre, notice);
         root.setPadding(new Insets(28, 52, 28, 52));
-        reloadLists();
+        refresh.setCycleCount(Timeline.INDEFINITE);
+        showing = root.sceneProperty().flatMap(Scene::windowProperty)
+                .flatMap(Window::showingProperty).orElse(false);
+        showing.subscribe(visible -> {
+            if (visible) {
+                reloadLists();
+                refresh.play();
+            } else {
+                refresh.stop();
+                listRequest++;
+            }
+        });
 
         addListBtn.setOnAction(e -> {
             String title = newListField.getText().trim();
@@ -132,6 +160,7 @@ public class TrelloBoardScene {
             spinner.setVisible(false);
             lists.getChildren().clear();
             cardFilters.clear();
+            columnCards.clear();
             if (columns.isEmpty()) {
                 VBox empty = new VBox(8, Ui.label("Списков пока нет", "h3"),
                         Ui.wrap("Создайте список, чтобы добавить в него задачи", "muted"));
@@ -142,11 +171,31 @@ public class TrelloBoardScene {
                 return;
             }
             for (TrelloList list : columns) lists.getChildren().add(createListColumn(list));
+            refreshCards();
         }, error -> {
             if (request != listRequest) return;
             spinner.setVisible(false);
             Ui.showDatabaseError(lists);
         });
+    }
+
+    private void refreshCards() {
+        if (!showing.getValue() || refreshing || moving || dragging || spinner.isVisible()) return;
+        long request = listRequest;
+        refreshing = true;
+        Ui.load(() -> TrelloDAO.getBoardCards(board.getId(), userId).stream()
+                .collect(Collectors.groupingBy(Card::getListId)), cards -> {
+            refreshing = false;
+            if (request != listRequest || dragging || moving) return;
+            if (!columnCards.keySet().containsAll(cards.keySet())) {
+                reloadLists();
+                return;
+            }
+            columnCards.forEach((id, source) -> {
+                List<Card> updated = cards.getOrDefault(id, List.of());
+                if (!source.equals(updated)) source.setAll(updated);
+            });
+        }, error -> refreshing = false);
     }
 
     private void changeBoard(Runnable change) {
@@ -202,6 +251,7 @@ public class TrelloBoardScene {
         cardsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox.setVgrow(cardsScroll, Priority.ALWAYS);
         var source = FXCollections.<Card>observableArrayList();
+        columnCards.put(list.getId(), source);
         FilteredList<Card> filtered = new FilteredList<>(source, card -> matches(card, search.getText()));
         cardFilters.add(filtered);
         Runnable render = () -> {
@@ -213,14 +263,7 @@ public class TrelloBoardScene {
             }
         };
         filtered.addListener((ListChangeListener<Card>) change -> render.run());
-        Runnable loadCards = () -> Ui.load(() -> TrelloDAO.getCardsByList(list.getId()), cards -> {
-            source.setAll(cards);
-            render.run();
-        }, error -> {
-            count.setText("—");
-            cardsContainer.getChildren().setAll(Ui.wrap("Не удалось загрузить задачи", "err"));
-        });
-        loadCards.run();
+        render.run();
 
         // Добавление карточки: кнопка раскрывается в форму
         Button addToggle = Ui.ghost("Добавить карточку", Icons.PLUS);
@@ -265,7 +308,7 @@ public class TrelloBoardScene {
                 cardDescField.clear();
                 cardTitleField.requestFocus();
                 dueDate.setValue(null);
-                loadCards.run();
+                refreshCards();
             }, error -> {
                 addCardBtn.setDisable(false);
                 Ui.showDatabaseError(column);
@@ -336,6 +379,7 @@ public class TrelloBoardScene {
 
         cardBox.setOnDragDetected(event -> {
             Dragboard db = cardBox.startDragAndDrop(TransferMode.MOVE);
+            dragging = true;
             ClipboardContent content = new ClipboardContent();
             content.put(TASK_ID, card.getId());
             db.setContent(content);
@@ -345,6 +389,7 @@ public class TrelloBoardScene {
             event.consume();
         });
 
+        cardBox.setOnDragDone(event -> dragging = false);
         return cardBox;
     }
 
