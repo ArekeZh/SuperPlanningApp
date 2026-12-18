@@ -48,4 +48,4 @@ sh ./mvnw javafx:run
 
 ## Авторы и лицензия
 
-[Arlan Zhakanov](https://github.com/ArekeZh), Adilet. [MIT](LICENSE).
+[Arlan Zhakanov](https://github.com/ArekeZh), [Adilet](https://github.com/adyretoo). [MIT](LICENSE).
