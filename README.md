@@ -46,6 +46,6 @@ sh ./mvnw javafx:run
 
 Запуск тестов в Windows — `.\mvnw.cmd test`. В macOS и Linux — `sh ./mvnw test`. Обычные тесты используют H2 и имитацию Gemini. Для проверки с реальным Gemini задайте `GEMINI_LIVE=1` и выполните `mvnw test -Dtest=GeminiLiveTest` через скрипт для своей ОС.
 
-## Автор и лицензия
+## Авторы и лицензия
 
-[Arlan Zhakanov](https://github.com/ArekeZh). [MIT](LICENSE).
+[Arlan Zhakanov](https://github.com/ArekeZh), Adilet. [MIT](LICENSE).
